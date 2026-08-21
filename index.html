@@ -12,7 +12,7 @@ header{padding:18px 18px 10px;background:#fff;position:sticky;top:0;z-index:5;bo
 h1{margin:0;font-size:27px}h2{font-size:20px;margin:20px 0 10px}.sub{color:#666;margin-top:4px}
 main{max-width:900px;margin:auto;padding:12px 16px 90px}.hero{background:linear-gradient(120deg,#fff0b8,#ffe07a);border-radius:20px;padding:20px;margin:10px 0 18px}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.card{background:#fff;border-radius:18px;padding:16px;box-shadow:0 1px 5px #0000000d}
-.stat b{font-size:28px;display:block}.label{color:#666;font-size:14px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{width:100%;text-align:left}.stat b{font-size:28px;display:block}.label{color:#666;font-size:14px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 button{border:0;border-radius:14px;padding:13px 15px;background:#f2a900;color:#222;font-weight:700;font-size:15px;cursor:pointer}
 .secondary{background:#fff;border:1px solid #ddd}.danger{background:#fee;color:#b00020}
 .list{display:grid;gap:9px}.row{display:flex;justify-content:space-between;gap:12px;align-items:center}
@@ -60,10 +60,10 @@ function home(){
  const kg=db.honey.reduce((s,x)=>s+Number(x.kg||0),0), income=db.finance.filter(x=>x.type==='Дохід').reduce((s,x)=>s+Number(x.amount||0),0), expense=db.finance.filter(x=>x.type==='Витрата').reduce((s,x)=>s+Number(x.amount||0),0);
  return `<div class="hero"><h2 style="margin:0">Вітаю у «Пасіка Pro» 🐝</h2><p>Усі дані зберігаються на цьому телефоні. Інтернет не потрібен.</p><button onclick="show('hives')">Відкрити сім'ї</button></div>
  <h2>Коротка статистика</h2><div class="stats">
- <div class="card stat"><b>${db.hives.length}</b><span class="label">Сімей</span></div>
- <div class="card stat"><b>${strong}</b><span class="label">Сильних</span></div>
- <div class="card stat"><b>${med}</b><span class="label">Середніх</span></div>
- <div class="card stat"><b>${weak}</b><span class="label">Слабких</span></div></div>
+ <button class="card stat" onclick="showStrength('all')"><b>${db.hives.length}</b><span class="label">Усі сім'ї</span></button>
+ <button class="card stat" onclick="showStrength('Сильна')"><b>${strong}</b><span class="label">💪 Сильні</span></button>
+ <button class="card stat" onclick="showStrength('Середня')"><b>${med}</b><span class="label">Середні</span></button>
+ <button class="card stat" onclick="showStrength('Слабка')"><b>${weak}</b><span class="label">Слабкі</span></button></div>
  <h2>За сезон</h2><div class="grid">
  <div class="card"><b>🍯 ${kg.toFixed(1)} кг</b><div class="label">Меду</div></div>
  <div class="card"><b>💰 ${(income-expense).toFixed(0)} грн</b><div class="label">Баланс</div></div>
@@ -81,17 +81,37 @@ function hives(){
 }
 function hiveCards(arr){
  if(!arr.length)return `<div class="card empty">Сімей ще немає.<br><br><button onclick="openHiveForm()">Додати першу сім'ю</button></div>`;
- return arr.map(x=>`<div class="card row" onclick="viewHive('${x.id}')"><div><b>Сім'я №${esc(x.no)}</b> <span class="pill">${esc(x.strength||'Не оцінено')}</span><div class="small">Рамок: ${esc(x.frames||0)} · Матка: ${esc(x.queen||'—')}</div></div><b>›</b></div>`).join('');
+ return arr.map(x=>`<div class="card row" onclick="viewHive('${x.id}')"><div><b>Сім'я №${esc(x.no)}</b> <span class="pill">${esc(x.strength||'Не оцінено')}</span><div class="small">Рамок: ${esc(x.frames||0)} · Матка: ${esc(x.queen||'—')}</div></div><button class="danger" onclick="event.stopPropagation();deleteHive('${x.id}')">🗑️</button></div>`).join('');
 }
 function filterHives(q){document.getElementById('hiveList').innerHTML=hiveCards(db.hives.filter(x=>String(x.no).includes(q)))}
+function showStrength(kind){
+ if(kind==='all'){show('hives');return}
+ document.getElementById('app').innerHTML =
+ `<div class="row"><h2>${kind==='Сильна'?'💪 Сильні':kind==='Середня'?'Середні':'Слабкі'} сім'ї</h2><button class="secondary" onclick="show('home')">← Назад</button></div>
+ <div id="hiveList" class="list">${hiveCards(db.hives.filter(x=>x.strength===kind))}</div>`;
+}
+function deleteHive(id){
+ const h=db.hives.find(x=>x.id===id);
+ if(!h)return;
+ if(!confirm(`Видалити сім'ю №${h.no}? Її огляди також буде видалено.`))return;
+ db.hives=db.hives.filter(x=>x.id!==id);
+ db.inspections=db.inspections.filter(x=>x.hiveId!==id);
+ save(); show('hives');
+}
+function deleteInspection(id){
+ if(!confirm('Видалити цей огляд?'))return;
+ db.inspections=db.inspections.filter(x=>x.id!==id);
+ save(); show('records');
+}
+
 function records(){
  return `<h2>📋 Записи</h2><div class="grid"><button onclick="openInspection()">📋 Додати огляд</button><button onclick="openTreatment()">💊 Додати обробку</button><button onclick="openHoney()">🍯 Додати мед</button><button onclick="openFinance()">💰 Фінанси</button></div>
  <h2>Останні записи</h2><div class="list">${[
- ...db.inspections.map(x=>({d:x.date,t:'📋 Огляд',s:'Сім’я №'+x.hiveNo})),
+ ...db.inspections.map(x=>({d:x.date,t:'📋 Огляд',s:'Сім’я №'+x.hiveNo,id:x.id,kind:'inspection'})),
  ...db.treatments.map(x=>({d:x.date,t:'💊 Обробка',s:x.product})),
  ...db.honey.map(x=>({d:x.date,t:'🍯 Мед',s:x.type+' · '+x.kg+' кг'})),
  ...db.finance.map(x=>({d:x.date,t:'💰 '+x.type,s:x.title+' · '+x.amount+' грн'}))
- ].sort((a,b)=>b.d.localeCompare(a.d)).slice(0,20).map(x=>`<div class="card row"><div><b>${esc(x.t)}</b><div class="small">${esc(x.s)}</div></div><span class="small">${esc(x.d)}</span></div>`).join('')||'<div class="empty">Записів ще немає</div>'}</div>`;
+ ].sort((a,b)=>b.d.localeCompare(a.d)).slice(0,20).map(x=>`<div class="card row"><div><b>${esc(x.t)}</b><div class="small">${esc(x.s)}</div></div><div class="row"><span class="small">${esc(x.d)}</span>${x.kind==='inspection'?`<button class="danger" onclick="deleteInspection('${x.id}')">🗑️</button>`:''}</div></div>`).join('')||'<div class="empty">Записів ще немає</div>'}</div>`;
 }
 function addMenu(){
  openModal('Що додати?',`<div class="grid">
@@ -120,7 +140,7 @@ function viewHive(id){
  const x=db.hives.find(h=>h.id===id);if(!x)return;
  const ins=db.inspections.filter(i=>i.hiveId===id).sort((a,b)=>b.date.localeCompare(a.date));
  openModal('Сім’я №'+x.no,`<div class="card"><b>${esc(x.strength)}</b><p>Вулик: ${esc(x.type)}<br>Рамок: ${esc(x.frames)}<br>Матка: ${esc(x.queen||'—')}</p><p>${esc(x.note||'')}</p></div>
- <h3>Історія оглядів</h3>${ins.map(i=>`<div class="card"><b>${esc(i.date)}</b><br>Рамок: ${i.frames} · Розплід: ${i.brood}<br>${esc(i.note||'')}</div>`).join('')||'<div class="empty">Оглядів немає</div>'}
+ <h3>Історія оглядів</h3>${ins.map(i=>`<div class="card row"><div><b>${esc(i.date)}</b><br>Рамок: ${i.frames} · Розплід: ${i.brood}<br>${esc(i.note||'')}</div><button class="danger" onclick="deleteInspection('${i.id}')">🗑️</button></div>`).join('')||'<div class="empty">Оглядів немає</div>'}
  <div class="actions"><button onclick="closeModal();openInspection('${id}')">📋 Додати огляд</button></div>`);
 }
 function openInspection(hiveId=''){
