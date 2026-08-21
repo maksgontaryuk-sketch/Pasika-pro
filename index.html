@@ -139,10 +139,56 @@ function addHive(){
 function viewHive(id){
  const x=db.hives.find(h=>h.id===id);if(!x)return;
  const ins=db.inspections.filter(i=>i.hiveId===id).sort((a,b)=>b.date.localeCompare(a.date));
- openModal('Сім’я №'+x.no,`<div class="card"><b>${esc(x.strength)}</b><p>Вулик: ${esc(x.type)}<br>Рамок: ${esc(x.frames)}<br>Матка: ${esc(x.queen||'—')}</p><p>${esc(x.note||'')}</p></div>
- <h3>Історія оглядів</h3>${ins.map(i=>`<div class="card row"><div><b>${esc(i.date)}</b><br>Рамок: ${i.frames} · Розплід: ${i.brood}<br>${esc(i.note||'')}</div><button class="danger" onclick="deleteInspection('${i.id}')">🗑️</button></div>`).join('')||'<div class="empty">Оглядів немає</div>'}
- <div class="actions"><button onclick="closeModal();openInspection('${id}')">📋 Додати огляд</button></div>`);
+
+ openModal('Сім’я №'+x.no,`
+ <div class="card">
+   <label><b>Сила сім’ї</b>
+   <select id="editStrength">
+     <option ${x.strength==='Сильна'?'selected':''}>Сильна</option>
+     <option ${x.strength==='Середня'?'selected':''}>Середня</option>
+     <option ${x.strength==='Слабка'?'selected':''}>Слабка</option>
+     <option ${x.strength==='Не оцінено'?'selected':''}>Не оцінено</option>
+   </select>
+   </label>
+
+   <div class="actions">
+     <button onclick="changeHiveStrength('${id}')">💾 Зберегти силу</button>
+   </div>
+
+   <p>Вулик: ${esc(x.type)}<br>
+   Рамок: ${esc(x.frames)}<br>
+   Матка: ${esc(x.queen||'—')}</p>
+
+   <p>${esc(x.note||'')}</p>
+ </div>
+
+ <h3>Історія оглядів</h3>
+ ${ins.map(i=>`
+ <div class="card row">
+   <div>
+     <b>${esc(i.date)}</b><br>
+     Рамок: ${i.frames} · Розплід: ${i.brood}<br>
+     ${esc(i.note||'')}
+   </div>
+   <button class="danger" onclick="deleteInspection('${i.id}')">🗑️</button>
+ </div>`).join('')||'<div class="empty">Оглядів немає</div>'}
+
+ <div class="actions">
+   <button onclick="closeModal();openInspection('${id}')">📋 Додати огляд</button>
+ </div>
+ `);
 }
+
+function changeHiveStrength(id){
+ const h=db.hives.find(x=>x.id===id);
+ if(!h)return;
+
+ h.strength=document.getElementById('editStrength').value;
+
+ save();
+ closeModal();
+ show('home');
+}}
 function openInspection(hiveId=''){
  openModal('Огляд сім’ї',`<div class="form">
  <label>Сім’я<select id="ihive">${db.hives.map(h=>`<option value="${h.id}" ${h.id===hiveId?'selected':''}>№${h.no}</option>`).join('')}</select></label>
