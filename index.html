@@ -48,7 +48,6 @@ db.inspections=db.inspections||[];
 db.treatments=db.treatments||[];
 db.honey=db.honey||[];
 db.finance=db.finance||[];
-};
 function save(){localStorage.setItem(KEY,JSON.stringify(db))}
 function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function today(){return new Date().toISOString().slice(0,10)}
