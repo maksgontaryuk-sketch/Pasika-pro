@@ -198,7 +198,7 @@ function changeHiveStrength(id){
  save();
  closeModal();
  show('home');
-}}
+}
 function openInspection(hiveId=''){
  openModal('Огляд сім’ї',`<div class="form">
  <label>Сім’я<select id="ihive">${db.hives.map(h=>`<option value="${h.id}" ${h.id===hiveId?'selected':''}>№${h.no}</option>`).join('')}</select></label>
