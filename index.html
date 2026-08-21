@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f2a900">
+<link rel="manifest" href="manifest.json">
+<title>Пасіка Pro</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f7f7f5;color:#202124}
+header{padding:18px 18px 10px;background:#fff;position:sticky;top:0;z-index:5;border-bottom:1px solid #eee}
+h1{margin:0;font-size:27px}h2{font-size:20px;margin:20px 0 10px}.sub{color:#666;margin-top:4px}
+main{max-width:900px;margin:auto;padding:12px 16px 90px}.hero{background:linear-gradient(120deg,#fff0b8,#ffe07a);border-radius:20px;padding:20px;margin:10px 0 18px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.card{background:#fff;border-radius:18px;padding:16px;box-shadow:0 1px 5px #0000000d}
+.stat b{font-size:28px;display:block}.label{color:#666;font-size:14px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+button{border:0;border-radius:14px;padding:13px 15px;background:#f2a900;color:#222;font-weight:700;font-size:15px;cursor:pointer}
+.secondary{background:#fff;border:1px solid #ddd}.danger{background:#fee;color:#b00020}
+.list{display:grid;gap:9px}.row{display:flex;justify-content:space-between;gap:12px;align-items:center}
+input,select,textarea{width:100%;padding:12px;border:1px solid #ddd;border-radius:12px;font-size:16px;background:#fff}textarea{min-height:90px}
+.modal{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;z-index:20}.modal.open{display:flex}.sheet{background:#fff;width:100%;max-height:90vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px}
+.form{display:grid;gap:11px}.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #ddd;display:flex;justify-content:space-around;padding:9px 4px calc(9px + env(safe-area-inset-bottom));z-index:10}
+nav button{background:none;padding:5px 10px;font-size:12px;color:#555}.active{color:#d58f00!important;font-weight:800}
+.small{font-size:13px;color:#666}.pill{padding:5px 9px;border-radius:999px;background:#e8f5e9;color:#26733b;font-size:12px;font-weight:700}
+.empty{text-align:center;padding:30px;color:#777}
+@media(min-width:700px){.stats{grid-template-columns:repeat(4,1fr)}.grid{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<header><h1>🐝 Пасіка Pro</h1><div class="sub">Сезон 2026 · облік пасіки офлайн</div></header>
+<main id="app"></main>
+<nav>
+<button onclick="show('home')" id="n-home">🏠<br>Головна</button>
+<button onclick="show('hives')" id="n-hives">🐝<br>Пасіка</button>
+<button onclick="show('add')" id="n-add">➕<br>Додати</button>
+<button onclick="show('records')" id="n-records">📋<br>Записи</button>
+</nav>
+
+<div class="modal" id="modal"><div class="sheet"><div class="row"><h2 id="modalTitle">Додати</h2><button class="secondary" onclick="closeModal()">✕</button></div><div id="modalBody"></div></div></div>
+
+<script>
+const KEY='pasika_pro_v1';
+let db=JSON.parse(localStorage.getItem(KEY)||'null')||{
+ hives:[], inspections:[], treatments:[], honey:[], finance:[]
+};
+function save(){localStorage.setItem(KEY,JSON.stringify(db))}
+function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function today(){return new Date().toISOString().slice(0,10)}
+function show(page){
+ document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
+ const n=document.getElementById('n-'+page); if(n)n.classList.add('active');
+ const a=document.getElementById('app');
+ if(page==='home')a.innerHTML=home();
+ if(page==='hives')a.innerHTML=hives();
+ if(page==='records')a.innerHTML=records();
+ if(page==='add')addMenu();
+}
+function home(){
+ const strong=db.hives.filter(x=>x.strength==='Сильна').length, med=db.hives.filter(x=>x.strength==='Середня').length, weak=db.hives.filter(x=>x.strength==='Слабка').length;
+ const kg=db.honey.reduce((s,x)=>s+Number(x.kg||0),0), income=db.finance.filter(x=>x.type==='Дохід').reduce((s,x)=>s+Number(x.amount||0),0), expense=db.finance.filter(x=>x.type==='Витрата').reduce((s,x)=>s+Number(x.amount||0),0);
+ return `<div class="hero"><h2 style="margin:0">Вітаю у «Пасіка Pro» 🐝</h2><p>Усі дані зберігаються на цьому телефоні. Інтернет не потрібен.</p><button onclick="show('hives')">Відкрити сім'ї</button></div>
+ <h2>Коротка статистика</h2><div class="stats">
+ <div class="card stat"><b>${db.hives.length}</b><span class="label">Сімей</span></div>
+ <div class="card stat"><b>${strong}</b><span class="label">Сильних</span></div>
+ <div class="card stat"><b>${med}</b><span class="label">Середніх</span></div>
+ <div class="card stat"><b>${weak}</b><span class="label">Слабких</span></div></div>
+ <h2>За сезон</h2><div class="grid">
+ <div class="card"><b>🍯 ${kg.toFixed(1)} кг</b><div class="label">Меду</div></div>
+ <div class="card"><b>💰 ${(income-expense).toFixed(0)} грн</b><div class="label">Баланс</div></div>
+ <div class="card"><b>📋 ${db.inspections.length}</b><div class="label">Оглядів</div></div>
+ </div>
+ <h2>Швидкі дії</h2><div class="grid">
+ <button onclick="openHiveForm()">🐝 Додати сім'ю</button><button onclick="openInspection()">📋 Огляд</button>
+ <button onclick="openTreatment()">💊 Обробка</button><button onclick="openHoney()">🍯 Мед</button>
+ </div>`;
+}
+function hives(){
+ return `<div class="row"><h2>🐝 Сім'ї</h2><button onclick="openHiveForm()">➕ Додати</button></div>
+ <input placeholder="Пошук за номером..." oninput="filterHives(this.value)">
+ <div id="hiveList" class="list" style="margin-top:12px">${hiveCards(db.hives)}</div>`;
+}
+function hiveCards(arr){
+ if(!arr.length)return `<div class="card empty">Сімей ще немає.<br><br><button onclick="openHiveForm()">Додати першу сім'ю</button></div>`;
+ return arr.map(x=>`<div class="card row" onclick="viewHive('${x.id}')"><div><b>Сім'я №${esc(x.no)}</b> <span class="pill">${esc(x.strength||'Не оцінено')}</span><div class="small">Рамок: ${esc(x.frames||0)} · Матка: ${esc(x.queen||'—')}</div></div><b>›</b></div>`).join('');
+}
+function filterHives(q){document.getElementById('hiveList').innerHTML=hiveCards(db.hives.filter(x=>String(x.no).includes(q)))}
+function records(){
+ return `<h2>📋 Записи</h2><div class="grid"><button onclick="openInspection()">📋 Додати огляд</button><button onclick="openTreatment()">💊 Додати обробку</button><button onclick="openHoney()">🍯 Додати мед</button><button onclick="openFinance()">💰 Фінанси</button></div>
+ <h2>Останні записи</h2><div class="list">${[
+ ...db.inspections.map(x=>({d:x.date,t:'📋 Огляд',s:'Сім’я №'+x.hiveNo})),
+ ...db.treatments.map(x=>({d:x.date,t:'💊 Обробка',s:x.product})),
+ ...db.honey.map(x=>({d:x.date,t:'🍯 Мед',s:x.type+' · '+x.kg+' кг'})),
+ ...db.finance.map(x=>({d:x.date,t:'💰 '+x.type,s:x.title+' · '+x.amount+' грн'}))
+ ].sort((a,b)=>b.d.localeCompare(a.d)).slice(0,20).map(x=>`<div class="card row"><div><b>${esc(x.t)}</b><div class="small">${esc(x.s)}</div></div><span class="small">${esc(x.d)}</span></div>`).join('')||'<div class="empty">Записів ще немає</div>'}</div>`;
+}
+function addMenu(){
+ openModal('Що додати?',`<div class="grid">
+ <button onclick="openHiveForm()">🐝 Сім’ю</button><button onclick="openInspection()">📋 Огляд</button>
+ <button onclick="openTreatment()">💊 Обробку</button><button onclick="openHoney()">🍯 Мед</button>
+ <button onclick="openFinance()">💰 Фінанси</button></div>`);
+}
+function openModal(title,body){document.getElementById('modalTitle').textContent=title;document.getElementById('modalBody').innerHTML=body;document.getElementById('modal').classList.add('open')}
+function closeModal(){document.getElementById('modal').classList.remove('open')}
+function openHiveForm(){
+ openModal('Нова сім’я',`<div class="form">
+ <label>Номер вулика<input id="fno" type="number" required></label>
+ <label>Тип вулика<select id="ftype"><option>Дадан</option><option>Лежак</option><option>Український</option><option>Інший</option></select></label>
+ <label>Сила<select id="fstrength"><option>Сильна</option><option>Середня</option><option>Слабка</option><option>Не оцінено</option></select></label>
+ <label>Кількість рамок<input id="fframes" type="number" value="10"></label>
+ <label>Матка / лінія<input id="fqueen" placeholder="Напр. Бакфаст 2026"></label>
+ <label>Примітка<textarea id="fnote"></textarea></label>
+ <div class="actions"><button class="secondary" onclick="closeModal()">Скасувати</button><button onclick="addHive()">Зберегти</button></div></div>`);
+}
+function addHive(){
+ const no=document.getElementById('fno').value;if(!no)return alert('Вкажи номер сім’ї');
+ db.hives.push({id:crypto.randomUUID(),no,type:document.getElementById('ftype').value,strength:document.getElementById('fstrength').value,frames:document.getElementById('fframes').value,queen:document.getElementById('fqueen').value,note:document.getElementById('fnote').value});
+ save();closeModal();show('hives');
+}
+function viewHive(id){
+ const x=db.hives.find(h=>h.id===id);if(!x)return;
+ const ins=db.inspections.filter(i=>i.hiveId===id).sort((a,b)=>b.date.localeCompare(a.date));
+ openModal('Сім’я №'+x.no,`<div class="card"><b>${esc(x.strength)}</b><p>Вулик: ${esc(x.type)}<br>Рамок: ${esc(x.frames)}<br>Матка: ${esc(x.queen||'—')}</p><p>${esc(x.note||'')}</p></div>
+ <h3>Історія оглядів</h3>${ins.map(i=>`<div class="card"><b>${esc(i.date)}</b><br>Рамок: ${i.frames} · Розплід: ${i.brood}<br>${esc(i.note||'')}</div>`).join('')||'<div class="empty">Оглядів немає</div>'}
+ <div class="actions"><button onclick="closeModal();openInspection('${id}')">📋 Додати огляд</button></div>`);
+}
+function openInspection(hiveId=''){
+ openModal('Огляд сім’ї',`<div class="form">
+ <label>Сім’я<select id="ihive">${db.hives.map(h=>`<option value="${h.id}" ${h.id===hiveId?'selected':''}>№${h.no}</option>`).join('')}</select></label>
+ <label>Дата<input id="idate" type="date" value="${today()}"></label>
+ <label>Рамок<input id="iframes" type="number" value="10"></label>
+ <label>Рамок з розплодом<input id="ibrood" type="number" value="0"></label>
+ <label>Стан / примітка<textarea id="inote"></textarea></label>
+ <div class="actions"><button class="secondary" onclick="closeModal()">Скасувати</button><button onclick="addInspection()">Зберегти</button></div></div>`);
+}
+function addInspection(){
+ const h=document.getElementById('ihive').value;if(!h)return alert('Спочатку додай сім’ю');
+ const hv=db.hives.find(x=>x.id===h);
+ db.inspections.push({id:crypto.randomUUID(),hiveId:h,hiveNo:hv.no,date:document.getElementById('idate').value,frames:document.getElementById('iframes').value,brood:document.getElementById('ibrood').value,note:document.getElementById('inote').value});
+ save();closeModal();show('records');
+}
+function openTreatment(){
+ openModal('Обробка',`<div class="form">
+ <label>Препарат<input id="tproduct" placeholder="Напр. оксалова кислота"></label>
+ <label>Дата<input id="tdate" type="date" value="${today()}"></label>
+ <label>Для яких сімей<input id="thives" placeholder="Напр. 1-40 або всі"></label>
+ <label>Примітка<textarea id="tnote"></textarea></label>
+ <div class="actions"><button class="secondary" onclick="closeModal()">Скасувати</button><button onclick="addTreatment()">Зберегти</button></div></div>`);
+}
+function addTreatment(){db.treatments.push({id:crypto.randomUUID(),product:document.getElementById('tproduct').value,date:document.getElementById('tdate').value,hives:document.getElementById('thives').value,note:document.getElementById('tnote').value});save();closeModal();show('records')}
+function openHoney(){
+ openModal('Мед',`<div class="form">
+ <label>Взяток<select id="htype"><option>Соняшник</option><option>Акація</option><option>Різнотрав’я</option><option>Інше</option></select></label>
+ <label>Дата<input id="hdate" type="date" value="${today()}"></label>
+ <label>Кількість, кг<input id="hkg" type="number" step="0.1"></label>
+ <label>Примітка<textarea id="hnote"></textarea></label>
+ <div class="actions"><button class="secondary" onclick="closeModal()">Скасувати</button><button onclick="addHoney()">Зберегти</button></div></div>`);
+}
+function addHoney(){db.honey.push({id:crypto.randomUUID(),type:document.getElementById('htype').value,date:document.getElementById('hdate').value,kg:document.getElementById('hkg').value,note:document.getElementById('hnote').value});save();closeModal();show('home')}
+function openFinance(){
+ openModal('Фінанси',`<div class="form">
+ <label>Тип<select id="ft"><option>Дохід</option><option>Витрата</option></select></label>
+ <label>Назва<input id="fdesc" placeholder="Мед, цукор, препарати..."></label>
+ <label>Сума, грн<input id="famount" type="number" step="0.01"></label>
+ <label>Дата<input id="fdate" type="date" value="${today()}"></label>
+ <div class="actions"><button class="secondary" onclick="closeModal()">Скасувати</button><button onclick="addFinance()">Зберегти</button></div></div>`);
+}
+function addFinance(){db.finance.push({id:crypto.randomUUID(),type:document.getElementById('ft').value,title:document.getElementById('fdesc').value,amount:document.getElementById('famount').value,date:document.getElementById('fdate').value});save();closeModal();show('home')}
+show('home');
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body></html>
